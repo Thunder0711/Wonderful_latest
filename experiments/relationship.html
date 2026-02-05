@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-12 人际关系小岛 - 优化版</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ac-mint: #a7e4d1;
+            --ac-sky: #b6e3f4;
+            --ac-cream: #fbf8e8;
+            --ac-sand: #e8dcb5;
+            --ac-coral: #ff8a80;
+            --ac-blue: #82ccdd;
+            --apple-blur: blur(20px);
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: 1px solid rgba(255, 255, 255, 0.4);
+            --soft-shadow: 0 8px 32px rgba(31, 38, 135, 0.1);
+            --text-primary: #333;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            margin: 0; padding: 10px;
+            background: linear-gradient(135deg, var(--ac-mint) 0%, var(--ac-sky) 100%);
+            min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            color: var(--text-primary);
+            overflow-y: auto; /* 允许纵向滚动以防万一 */
+        }
+
+        .glass-container {
+            background: var(--glass-bg);
+            backdrop-filter: var(--apple-blur);
+            -webkit-backdrop-filter: var(--apple-blur);
+            border-radius: 30px;
+            border: var(--glass-border);
+            box-shadow: var(--soft-shadow);
+            padding: 20px 30px; /* 压缩上下内边距 */
+            display: flex; flex-direction: column; align-items: center;
+            max-width: 800px; width: 95%;
+            position: relative;
+        }
+
+        h2 { color: #57606f; margin: 0 0 5px 0; font-size: 1.5rem; }
+        p.instruction { text-align: center; color: #747d8c; margin: 0 0 15px 0; font-size: 0.9rem; line-height: 1.2; }
+
+        .experiment-layout {
+            display: flex; gap: 30px; align-items: center; justify-content: center; width: 100%;
+        }
+
+        /* 靶心区域：从450px缩小至360px */
+        #island-map {
+            position: relative;
+            width: 360px; height: 360px;
+            background: radial-gradient(circle, var(--ac-cream) 0%, var(--ac-sand) 100%);
+            border-radius: 50%;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.05), 0 5px 15px rgba(0,0,0,0.1);
+            border: 4px solid rgba(255,255,255,0.5);
+            flex-shrink: 0;
+        }
+
+        /* 重新计算涟漪尺寸 */
+        .ripple {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            border-radius: 50%; border: 1.5px dashed rgba(164, 176, 190, 0.3);
+            pointer-events: none;
+        }
+        .ripple-3 { width: 120px; height: 120px; background: rgba(255, 138, 128, 0.05); }
+        .ripple-2 { width: 240px; height: 240px; background: rgba(130, 204, 221, 0.05); }
+        .ripple-1 { width: 360px; height: 360px; }
+
+        #center-avatar {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 60px; height: 60px;
+            background: var(--ac-coral); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; color: white; z-index: 10;
+            border: 3px solid white; box-shadow: 0 4px 10px rgba(255, 138, 128, 0.3);
+        }
+
+        /* 侧边栏：微调位置 */
+        .sidebar { display: flex; flex-direction: column; gap: 12px; padding: 15px; background: rgba(255,255,255,0.3); border-radius: 20px; }
+
+        .token {
+            width: 65px; height: 65px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: grab; font-weight: 700; font-size: 13px; color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 2px solid rgba(255,255,255,0.8);
+            user-select: none;
+        }
+        .token:active { cursor: grabbing; transform: scale(0.95); }
+
+        .token[data-type="父母"] { background: linear-gradient(135deg, #ff9f43, #ff6b6b); }
+        .token[data-type="老师"] { background: linear-gradient(135deg, #54a0ff, #2e86de); }
+        .token[data-type="同学"] { background: linear-gradient(135deg, #1dd1a1, #10ac84); }
+        .token[data-type="朋友"] { background: linear-gradient(135deg, #feca57, #ff9f43); }
+
+        .finish-btn {
+            margin-top: 20px; padding: 12px 50px;
+            background: var(--ac-blue); color: white;
+            border: none; border-radius: 50px; font-size: 1.1rem; font-weight: 700;
+            cursor: pointer; box-shadow: 0 6px 15px rgba(130, 204, 221, 0.3);
+            transition: all 0.2s ease;
+        }
+        .finish-btn:hover { background: #6bb9ca; transform: translateY(-2px); }
+
+        #complete-screen {
+            position: absolute; inset: 0; background: var(--glass-bg);
+            backdrop-filter: var(--apple-blur); border-radius: 30px;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glass-container" id="main-ui">
+        <h2>我的社交小岛</h2>
+        <p class="instruction">请将伙伴拖到岛上。离“我”越近，代表关系越亲密哦！</p>
+
+        <div class="experiment-layout">
+            <div id="island-map">
+                <div id="center-avatar">我</div>
+                <div class="ripple ripple-1"></div>
+                <div class="ripple ripple-2"></div>
+                <div class="ripple ripple-3"></div>
+            </div>
+
+            <div class="sidebar" id="token-sidebar">
+                <div class="token" id="parents" data-type="父母">父母</div>
+                <div class="token" id="teacher" data-type="老师">老师</div>
+                <div class="token" id="classmate" data-type="同学">同学</div>
+                <div class="token" id="friend" data-type="朋友">朋友</div>
+            </div>
+        </div>
+
+        <button class="finish-btn" onclick="calculateOverallScore()">确认并提交</button>
+
+        <div id="complete-screen">
+            <div style="font-size: 50px; margin-bottom: 20px;">🏝️</div>
+            <h2 style="color: var(--ac-blue);">布置完成！</h2>
+            <p style="color: #747d8c;">伙伴们已经在你的小岛落座了。<br>正在回传数据至助手阿柴...</p>
+        </div>
+    </div>
+
+    <script>
+        const tokens = document.querySelectorAll('.token');
+        const islandMap = document.getElementById('island-map');
+        const completeScreen = document.getElementById('complete-screen');
+        let zIndexCounter = 100;
+
+        // 拖拽逻辑适配缩小后的地图
+        tokens.forEach(token => {
+            token.onmousedown = function(event) {
+                token.style.zIndex = ++zIndexCounter;
+                let shiftX = event.clientX - token.getBoundingClientRect().left;
+                let shiftY = event.clientY - token.getBoundingClientRect().top;
+
+                if (token.parentNode !== document.body) {
+                    document.body.append(token);
+                    token.style.position = 'absolute';
+                }
+                
+                function moveAt(pageX, pageY) {
+                    token.style.left = pageX - shiftX + 'px';
+                    token.style.top = pageY - shiftY + 'px';
+                }
+
+                function onMouseMove(event) { moveAt(event.pageX, event.pageY); }
+                document.addEventListener('mousemove', onMouseMove);
+
+                token.onmouseup = function() {
+                    document.removeEventListener('mousemove', onMouseMove);
+                    token.onmouseup = null;
+                };
+            };
+            token.ondragstart = function() { return false; };
+        });
+
+        function calculateOverallScore() {
+            const mapRect = islandMap.getBoundingClientRect();
+            const centerX = mapRect.left + mapRect.width / 2;
+            const centerY = mapRect.top + mapRect.height / 2;
+            const mapRadius = mapRect.width / 2;
+
+            let totalScore = 0;
+            let itemCount = 0;
+
+            tokens.forEach(token => {
+                itemCount++;
+                const tokenRect = token.getBoundingClientRect();
+                const tokenX = tokenRect.left + tokenRect.width / 2;
+                const tokenY = tokenRect.top + tokenRect.height / 2;
+
+                const distance = Math.sqrt(Math.pow(tokenX - centerX, 2) + Math.pow(tokenY - centerY, 2));
+                
+                let itemScore = 0;
+                // 按比例缩放后的计分逻辑 (原450缩至360，比例约为0.8)
+                if (distance <= 60) itemScore = 0;      
+                else if (distance <= 120) itemScore = 1; 
+                else if (distance <= 180) itemScore = 2; 
+                else if (distance <= mapRadius + 15) itemScore = 2.5;
+                else itemScore = 3;
+
+                totalScore += itemScore;
+            });
+
+            const finalAverageScore = parseFloat((totalScore / itemCount).toFixed(1));
+            
+            window.parent.postMessage({
+                type: 'experiment_result',
+                eid: 'relationship',
+                score: finalAverageScore
+            }, '*');
+
+            tokens.forEach(t => t.style.display = 'none'); 
+            completeScreen.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>

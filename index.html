@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能测评系统 - 助手阿柴商店报告版</title>
+    <style>
+        /* --- 1. 基础样式与变量 --- */
+        :root { 
+            --ac-mint: #A8D5BA; --ac-cream: #FDFaf5; --ac-brown: #5B4636; 
+            --ac-sand: #E6D5B8; --primary-green: #88c0a7;
+            --text-dark: #333; --text-light: #999;
+            --card-bg: #ffffff; --border-color: #f0f0f0;
+            --apple-shadow: 0 20px 50px rgba(0,0,0,0.1);
+        }
+
+        body { 
+            margin: 0; background-color: var(--ac-sand); 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; 
+        }
+
+        /* --- 2. 顶栏：金币与商店 --- */
+        .top-ui-container { position: absolute; top: 20px; right: 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; z-index: 1000; }
+        .coin-bar { display: flex; align-items: center; gap: 10px; background: white; padding: 10px 20px; border-radius: 30px; border: 2px solid var(--ac-mint); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #total-coins { font-weight: bold; color: #f39c12; font-size: 18px; }
+        .coin-bounce { animation: coin-bounce 0.5s ease; }
+        @keyframes coin-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+
+        .shop-panel { background: white; padding: 12px; border-radius: 20px; border: 2px solid var(--ac-mint); box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; gap: 10px; }
+        .shop-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px; border-radius: 12px; border: 1px solid #EEE; cursor: pointer; transition: all 0.2s; }
+        .shop-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .shop-item.owned { background: #f6ffed; border-color: #52c41a; }
+        .shop-item img { width: 40px; height: 40px; border-radius: 8px; }
+        .shop-price { font-size: 11px; font-weight: bold; color: #f39c12; }
+
+        /* --- 3. 主聊天容器 --- */
+        .main-container { 
+            width: 95vw; max-width: 650px; height: 85vh; 
+            background: var(--ac-cream); border: 6px solid var(--ac-mint); 
+            border-radius: 45px; display: flex; flex-direction: column; 
+            position: relative; box-shadow: var(--apple-shadow); 
+        }
+
+        .shiba-container { position: absolute; top: -85px; left: 35px; width: 120px; height: 120px; z-index: 100; }
+        #achai-img { width: 100%; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1)); }
+        .shiba-idle { animation: shiba-float 3.5s infinite ease-in-out; }
+        @keyframes shiba-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        .shiba-fading { opacity: 0.3; transform: scale(0.9); }
+
+        #chat-window { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; gap: 18px; margin-top: 35px; scroll-behavior: smooth; max-height: calc(100% - 100px); }
+        .msg { padding: 14px 20px; border-radius: 22px; max-width: 80%; line-height: 1.6; font-size: 15px; }
+        .bot { background: var(--ac-mint); align-self: flex-start; color: white; border-bottom-left-radius: 4px; }
+        .user { background: white; align-self: flex-end; color: var(--ac-brown); border-bottom-right-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+
+        .typing-bubble { display: none; background: var(--ac-mint); padding: 12px 20px; border-radius: 20px; align-self: flex-start; margin-left: 25px; margin-bottom: 20px; opacity: 0.8; }
+        .dot { display: inline-block; width: 6px; height: 6px; background: white; border-radius: 50%; margin-right: 4px; animation: bounce 1.4s infinite; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.3; } 40% { transform: scale(1.2); opacity: 1; } }
+
+        .input-area { padding: 20px; display: flex; gap: 12px; background: rgba(255,255,255,0.7); backdrop-filter: blur(10px); border-top: 1px solid #EEE; border-radius: 0 0 45px 45px; }
+        #user-input { flex: 1; padding: 14px 18px; border: 2px solid #EEE; border-radius: 16px; outline: none; }
+
+        .choice-container { display: flex; gap: 10px; margin: 10px 0; }
+        .chat-choice-btn { padding: 10px 20px; border-radius: 18px; border: 2px solid var(--ac-mint); background: white; color: var(--ac-mint); cursor: pointer; font-weight: bold; }
+
+        /* --- 4. 报告界面 --- */
+        #report-overlay { display: none; position: fixed; inset: 0; z-index: 2000; background: #f8f9fa; overflow-y: auto; padding: 20px; }
+        .report-content { width: 100%; max-width: 450px; margin: 0 auto; }
+        .score-card { background: linear-gradient(180deg, #d8ece3 0%, #ffffff 100%); border-radius: 30px; padding: 30px; margin-bottom: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .score-big { font-size: 72px; font-weight: bold; color: #fff; text-shadow: 2px 2px 15px rgba(136, 192, 167, 0.5); line-height: 1; }
+        .score-label { background-color: var(--primary-green); color: white; padding: 6px 20px; border-radius: 20px; font-size: 15px; display: inline-block; margin-top: 15px; font-weight: bold; }
+        .tabs { display: flex; justify-content: space-between; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        .tab { font-size: 14px; color: var(--text-light); cursor: pointer; padding: 10px 5px; transition: all 0.3s; flex: 1; text-align: center; }
+        .tab.active { color: var(--text-dark); font-weight: bold; border-bottom: 3px solid var(--primary-green); }
+        .chart-container { background: var(--card-bg); border-radius: 30px; padding: 60px 20px; text-align: center; margin-bottom: 20px; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.03); min-height: 220px; display: flex; justify-content: center; align-items: center; }
+        .radar-wrapper { width: 220px; height: 220px; margin: 0 auto; position: relative; display: none; }
+        .dim-label { position: absolute; font-size: 12px; color: #333; font-weight: bold; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+        .pos-0 { top: -50px; left: 50%; transform: translateX(-50%); }
+        .pos-1 { bottom: -15px; right: -40px; }
+        .pos-2 { bottom: -15px; left: -40px; }
+        .progress-wrapper { display: none; width: 100%; justify-content: space-around; align-items: flex-end; }
+        .prog-item { display: flex; flex-direction: column; align-items: center; position: relative; }
+        .prog-svg { transform: rotate(-90deg); width: 100px; height: 100px; }
+        .prog-bg { fill: none; stroke: #edf2f0; stroke-width: 8; }
+        .prog-bar { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease-out; }
+        .prog-val { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: bold; color: var(--text-dark); }
+        .prog-name { margin-top: 10px; font-size: 13px; font-weight: bold; color: #333; }
+        .grid-circle { fill: none; stroke: #edf2f0; stroke-width: 1; }
+        .data-area { fill: rgba(136, 192, 167, 0.2); stroke: var(--primary-green); stroke-width: 2.5; transition: all 0.5s ease; }
+        .data-point { fill: var(--primary-green); stroke: #fff; stroke-width: 2; }
+        .info-card { background: var(--card-bg); border-radius: 25px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .card-header { font-weight: bold; margin-bottom: 12px; font-size: 15px; display: flex; align-items: center; }
+        .card-header::before { content: ""; width: 4px; height: 14px; background: var(--primary-green); margin-right: 8px; border-radius: 2px; }
+        .level-tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; margin-top: 4px; border: 1px solid transparent; }
+        .tag-concern { color: #ff4d4f; background-color: #fff2f0; border-color: #ffccc7; }
+        .tag-good { color: #1890ff; background-color: #e6f7ff; border-color: #91d5ff; }
+        .tag-excellent { color: #52c41a; background-color: #f6ffed; border-color: #b7eb8f; }
+
+        #modal-overlay { display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(15px); justify-content: center; align-items: center; }
+        .modal-card { width: 92%; max-width: 850px; height: 85vh; background: white; border-radius: 45px; border: 6px solid var(--ac-mint); overflow: hidden; }
+    </style>
+</head>
+<body>
+
+    <div class="top-ui-container">
+        <div class="coin-bar"><span>💰</span> <span id="total-coins">0</span></div>
+        <div class="shop-panel">
+            <div id="buy-hat" class="shop-item disabled" onclick="buyItem('hat', 200)"><img src="shiba_caomao.png" alt="草帽"><span class="shop-price">200金币</span></div>
+            <div id="buy-cat" class="shop-item disabled" onclick="buyItem('cat', 300)"><img src="cat.png" alt="猫咪"><span class="shop-price">300金币</span></div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="shiba-container"><img id="achai-img" src="shiba.png" class="shiba-idle" alt="伙伴"></div>
+        <div id="chat-window"><div class="msg bot">你好汪！我是阿柴。今天我们来一边挑战赢金币，一边生成你的深度心理报告吧！🐾</div></div>
+        <div id="typing-indicator" class="typing-bubble"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="输入消息..." onkeydown="if(event.key==='Enter') handleUserInput()">
+            <button onclick="handleUserInput()" style="background:var(--ac-mint); color:white; border:none; padding:12px 25px; border-radius:15px; cursor:pointer; font-weight:bold;">发送</button>
+        </div>
+    </div>
+
+    <div id="modal-overlay"><div class="modal-card"><iframe id="exp-iframe" style="width:100%; height:100%; border:none;" src=""></iframe></div></div>
+
+    <div id="report-overlay">
+        <div class="report-content">
+            <div class="score-card">
+                <div class="score-big" id="res-total-score">0</div>
+                <div class="score-label" id="res-severity">状态加载中</div>
+                <p style="font-size: 13px; color: #666; margin-top: 15px; line-height: 1.6;">报告已根据你的测评数据生成</p>
+            </div>
+            <div class="tabs">
+                <div id="tab-cognitive" class="tab active" onclick="switchTab('cognitive')">认知</div>
+                <div id="tab-behavioral" class="tab" onclick="switchTab('behavioral')">行为</div>
+                <div id="tab-emotional" class="tab" onclick="switchTab('emotional')">情绪</div>
+                <div id="tab-social" class="tab" onclick="switchTab('social')">社会</div>
+            </div>
+            <div class="chart-container">
+                <div id="radar-view" class="radar-wrapper">
+                    <div id="dim-0" class="dim-label pos-0"><span>-</span><span class="level-tag">-</span></div>
+                    <div id="dim-1" class="dim-label pos-1"><span>-</span><span class="level-tag">-</span></div>
+                    <div id="dim-2" class="dim-label pos-2"><span>-</span><span class="level-tag">-</span></div>
+                    <svg width="220" height="220" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="12.5" class="grid-circle" stroke-dasharray="2,2" /><circle cx="50" cy="50" r="25" class="grid-circle" /><circle cx="50" cy="50" r="37.5" class="grid-circle" /><circle cx="50" cy="50" r="50" class="grid-circle" />
+                        <g id="axes" stroke="#f5f5f5" stroke-width="1"></g><polygon id="data-poly" points="" class="data-area" /><g id="data-dots"></g>
+                    </svg>
+                </div>
+                <div id="progress-view" class="progress-wrapper">
+                    <div class="prog-item">
+                        <svg class="prog-svg"><circle class="prog-bg" cx="50" cy="50" r="40"/><circle id="circ-0" class="prog-bar" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"/></svg>
+                        <div id="prog-val-0" class="prog-val">0%</div><div id="prog-name-0" class="prog-name">-</div><span id="prog-tag-0" class="level-tag">-</span>
+                    </div>
+                    <div class="prog-item">
+                        <svg class="prog-svg"><circle class="prog-bg" cx="50" cy="50" r="40"/><circle id="circ-1" class="prog-bar" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"/></svg>
+                        <div id="prog-val-1" class="prog-val">0%</div><div id="prog-name-1" class="prog-name">-</div><span id="prog-tag-1" class="level-tag">-</span>
+                    </div>
+                </div>
+            </div>
+            <div class="info-card"><div class="card-header">维度解析</div><div id="res-analysis" style="font-size: 13px; color: #666; line-height: 1.6;">点击页签查看</div></div>
+            <div class="info-card"><div class="card-header">成长指南</div><div id="res-guide"></div></div>
+            <button onclick="location.reload()" style="width:100%; margin-bottom: 50px; padding:18px; background:var(--ac-mint); color:white; border:none; border-radius:20px; font-weight:bold; cursor:pointer;">完成并返回</button>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'app-RCkkrExdukn5sF6s41I8kxTz';
+        const BASE_URL = 'https://ai.mindparse.cn/v1';
+        
+        // --- 皮肤系统 ---
+        let currentTheme = 'default';
+        const THEMES = {
+            default: { idle: 'shiba.png', focus: 'shiba_focus.png', thinking: 'shiba_thinking.png', happy: 'shiba_happy.png' },
+            hat: { idle: 'shiba_caomao.png', focus: 'shiba_focus_caomao.png', thinking: 'shiba_thinking_caomao.png', happy: 'shiba_happy_caomao.png' },
+            cat: { idle: 'cat.png', focus: 'cat_focus.png', thinking: 'cat_thinking.png', happy: 'cat_happy.png' }
+        };
+        let ownedThemes = ['default'];
+        let totalCoins = 0; let conversationId = ""; let userScores = {};
+
+        function changeShibaState(state) {
+            const img = document.getElementById('achai-img'); img.classList.add('shiba-fading');
+            setTimeout(() => { img.src = THEMES[currentTheme][state] || THEMES[currentTheme].idle; img.classList.remove('shiba-fading'); }, 200);
+        }
+
+        function updateCoins(amount) {
+            totalCoins += amount;
+            document.getElementById('total-coins').innerText = totalCoins;
+            document.getElementById('total-coins').parentElement.classList.add('coin-bounce');
+            setTimeout(() => document.getElementById('total-coins').parentElement.classList.remove('coin-bounce'), 500);
+            ['hat', 'cat'].forEach(item => {
+                const el = document.getElementById(`buy-${item}`); const price = item==='hat'?200:300;
+                if (ownedThemes.includes(item)) { el.classList.add('owned'); el.querySelector('.shop-price').innerText = "已解锁"; el.onclick = () => { currentTheme = item; changeShibaState('idle'); }; }
+                else { el.classList.toggle('disabled', totalCoins < price); }
+            });
+        }
+
+        function buyItem(item, price) {
+            if (ownedThemes.includes(item)) { currentTheme = item; changeShibaState('idle'); return; }
+            if (totalCoins >= price) { totalCoins -= price; ownedThemes.push(item); currentTheme = item; updateCoins(0); appendMessage('bot', "汪！新衣服真好看，谢谢你！✨"); changeShibaState('happy'); }
+        }
+
+        function renderReport(dataStr) {
+            try {
+                const raw = JSON.parse(dataStr.match(/\{.*\}/)[0].replace(/\\"/g, '"'));
+                userScores = { ...raw };
+                if(raw.d1 !== undefined) userScores.d1 = Math.max(0, 3 - parseFloat(raw.d1));
+                if(raw.d4 !== undefined) userScores.d4 = Math.max(0, 3 - parseFloat(raw.d4));
+                if(raw.d5 !== undefined) userScores.d5 = Math.max(0, 3 - parseFloat(raw.d5));
+                if(raw.d6 !== undefined) userScores.d6 = Math.max(0, 3 - parseFloat(raw.d6));
+                if(raw.d7 !== undefined) userScores.d7 = Math.max(0, 3 - parseFloat(raw.d7)); 
+                if(raw.d8 !== undefined) userScores.d8 = Math.max(0, 3 - parseFloat(raw.d8)); 
+                if(raw.d9 !== undefined) userScores.d9 = Math.max(0, 3 - parseFloat(raw.d9)); 
+                const totalRaw = Object.values(raw).reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                document.getElementById('res-total-score').innerText = totalRaw.toFixed(1);
+                document.getElementById('res-severity').innerText = totalRaw >= 15 ? "需多关注" : "状态良好";
+                document.getElementById('report-overlay').style.display = 'block';
+                switchTab('cognitive');
+            } catch (e) { console.error(e); }
+        }
+
+        function switchTab(dimKey) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(`tab-${dimKey}`).classList.add('active');
+            const getMetricsData = (name, s) => {
+                const val = parseFloat(s) || 0; const negativeMetrics = ["自伤","抑郁","压力"];
+                if (negativeMetrics.includes(name)) {
+                    if (val === 0) return { name, text: "无", type: "excellent", radar: 1 };
+                    if (val <= 1) return { name, text: "有点", type: "good", radar: 2 };
+                    if (val <= 2) return { name, text: "关注", type: "concern", radar: 3 };
+                    return { name, text: "关注", type: "concern", radar: 4 };
+                } else {
+                    const radarVal = 1 + (val / 3) * 3; let type = "concern", text = "关注";
+                    if (val >= 2.5) { type = "excellent"; text = "优秀"; } else if (val >= 1.8) { type = "good"; text = "良好"; }
+                    return { name, text, type, radar: radarVal };
+                }
+            };
+
+            // 报告文案映射表
+            const contentMap = {
+                cognitive: {
+                    concern: { desc: "🌀 <b>【大脑后台警告】</b> 你的‘执行功能’探险船似乎遇到了一点迷雾。心理学研究发现，当大脑的 <b>前额叶皮层</b>（负责决策和专注的司令部）同时处理太多任务时，会产生 <b>切换损耗</b>。就像电脑开启了太多后台程序，导致你的专注力信号变得不稳定。这并不是因为你不够聪明，而是你的大脑在提醒你：它需要<b>清空缓存</b>了！", guides: ["• 试试 <b>单线任务清单</b>：每次只给大脑一个小指令。🍎", "• 开启 <b>物理屏蔽罩</b>：将手机移出视线减少带宽占用。🚫📱"] },
+                    good: { desc: "⚙️ <b>【思维引擎优化】</b> 你的大脑引擎运转相当稳健！目前你已经掌握了在高难度任务中保持航向的能力。不过，我们要警惕 <b>认知负荷</b> 过载。当干扰过多时，你的 <b>工作记忆</b> 空间就像塞满了东西的抽屉，很难腾出手来处理高阶逻辑。优化你的<b>过滤机制</b>，关掉背景噪音，你的思维引擎将爆发惊人的推力！", guides: ["• 实践 <b>番茄钟进阶版</b>：专注25分钟后必须起身走动。🍅", "• 刻意练习 <b>深读模式</b>：每天坚持阅读纸质书。📖"] },
+                    excellent: { desc: "🌊 <b>【心流领航员】</b> 恭喜你！你已经解锁了心理学中最顶级的状态—— <b>心流 (Flow)</b>。在这种状态下，大脑分泌的 <b>多巴胺</b> 能让你完全忘记时间。你具备极强的 <b>冲动抑制</b> 能力，能精准拒绝干扰。这种深度的神经连接就像在脑子里修筑了<b>思维高速公路</b>，让你处理复杂问题的速度远超常人！", guides: ["• 挑战 <b>创造性工程</b>：去尝试编程或深入研究科学。💻", "• 保持 <b>极简大脑</b>：极致专注必须配合深度放松。🧘"] }
+                },
+                behavioral: {
+                    concern: { desc: "🔋 <b>【能量蓄电池修复】</b> 你的身体是一台精密仪器。目前你的 <b>昼夜节律</b>（生物钟）似乎出现了一点相位漂移。当蓝光干扰了 <b>褪黑素</b> 的分泌，你的大脑在深夜依然兴奋，导致第二天醒来时 <b>皮质醇</b> 水平无法正常升高，让你感到‘没充上电’。我们需要通过科学调频，找回那失落的<b>动力拼图</b>。", guides: ["• 建立 <b>睡前防蓝光结界</b>：睡前一小时调暗灯光并放下电子设备。🌙", "• 寻找 <b>微小动力源</b>：早起后先完成一件3分钟的小事触发多巴胺奖励。✨"] },
+                    good: { desc: "🧭 <b>【能量节律掌控者】</b> 你的自律能力非常棒！健康的 <b>睡眠结构</b> 为大脑进行 <b>记忆巩固</b> 和垃圾清理提供了充足时间。你像一艘航行在预定航道上的探险船，非常稳健。下一步的挑战在于，如何在稳定的轨道上增加更多燃料——发掘那些能让你双眼发光的<b>长期兴趣</b>，将坚持转化为内发的<b>热爱</b>。", guides: ["• 优化 <b>晨间唤醒</b>：醒来后接受10分钟自然光照调节皮质醇。☀️", "• 探索 <b>兴趣盲盒</b>：每周尝试一项从未玩过的新技能。🎨"] },
+                    excellent: { desc: "🏗️ <b>【自律超能力者】</b> 你已经成为了自己生活的建筑师！这种极高的 <b>自我效能感</b> 是你最强大的护城河。你的大脑前额叶具备极佳的控制力，能完美协调‘本能’与‘目标’。这种自律来源于你已经在大脑中建立了稳固的 <b>反馈回路</b>，通过 <b>延迟满足</b> 获得了更高级的快乐。保持这种节奏！", guides: ["• 建立 <b>终身运动方案</b>：运动能促进神经营养因子分泌，让认知持续进化。🏃", "• 成为 <b>习惯导师</b>：向伙伴分享时间管理心得。🎤"] }
+                },
+                emotional: {
+                    concern: { desc: "🛡️ <b>【心灵护盾维护中】</b> 情绪波动其实是身体的 <b>警报系统</b> 在工作。最近你的 <b>杏仁核</b>（压力探测器）过于活跃，让你对变化格外敏感。这种 <b>应激状态</b> 会消耗大量心理能量。请记住，感到沮丧并不是软弱，而是你的心理护盾正在经历高强度的<b>抗压测试</b>，我们需要温和地加固它。", guides: ["• 练习 <b>333呼吸法</b>：深吸3秒，屏息3秒，深呼3秒降温杏仁核。😮‍💨", "• 建立 <b>情绪标签云</b>：一旦给负面情绪命名，其威力会减弱一半。🏷️"] },
+                    good: { desc: "⚖️ <b>【平衡掌控者】</b> 心灵海洋辽阔，你能接纳自己的小情绪，展现了高级的情绪智力 (EQ)。继续丰富解压工具箱。⚖️ <b>【平衡掌控者】</b> 你的心灵海洋非常辽阔。即使有乌云经过，你也知道如何调整航帆。你具备不错的 <b>心理韧性</b>，能接纳自己的小情绪，这是非常高级的 <b>情绪智力 (EQ)</b> 表现。面对压力时，你的前额叶能迅速接管局面，安抚激动的杏仁核。继续完善你的解压工具箱吧！", guides: ["• 建立 <b>快乐清单</b>：列出5件15分钟内能变快乐的小事随身携带。📝", "• 尝试 <b>视角切换</b>：问问自己一年后这还是大事吗，缓解当下波动。⏳"] },
+                    excellent: { desc: "☀️ <b>【阳光调节器】</b> 你拥有令人羡慕的 <b>高韧性人格</b>！你不仅能调节自己，甚至像一台功率强大的 <b>心灵净化器</b>，转化负能量。遇到挫折时，大脑会自动激活 <b>成长型思维</b>，将困难视为阶梯。这种乐观源于深层的自我信任，这种能力能让你在复杂环境下依然保持清晰的<b>目标感</b>。", guides: ["• 坚持 <b>感恩日记</b>：每天记录3件幸福小事形成快乐体质。🍀", "• 发挥 <b>情感支柱</b> 作用：在伙伴低落时提供关键的引导和支持。🤝"] }
+                },
+                social: {
+                    concern: { desc: "🔌 <b>【社交连接重启】</b> 在成长的探险中，每个人都会经历 <b>社交冬眠期</b>。科学研究表明，当我们感到沟通不畅时，大脑会产生类似于身体疼痛的信号，提醒我们需要建立连接。这可能源于对评价的过度担忧。别担心，社交也是一种可以训练的<b>肌肉</b>，我们可以从最简单的微互动开始重启。", guides: ["• 尝试 <b>微小社交动作</b>：从一个点头或礼貌的微笑开始逐步扩大舒适区。👋", "• 寻找 <b>同频部落</b>：找一个和你一样喜欢某种爱好的小圈子破冰。🎨"] },
+                    good: { desc: "🛶 <b>【和谐社交导航】</b> 你在社交场合就像一位优雅的舵手，能清晰感知他人的情绪。你懂得 <b>换位思考</b>（即心理学说的 <b>心理理论</b> 能力），这让你在合作中非常受欢迎。目前你的社交网络稳固，能提供必要的情感支持。如果能尝试更多的深度表达，你将会收获那种陪伴一生的<b>深刻友谊</b>。 ", guides: ["• 练习 <b>非暴力沟通</b>：用‘观察+感受+需要+请求’维护个人边界。💬", "• 主动 <b>发起挑战</b>：在小组作业中承担领导者或协调者的角色。🗺️"] },
+                    excellent: { desc: "🧲 <b>【魅力连接者】</b> 你简直是天生的社交领袖！你不仅能顺畅互动，还能敏锐捕捉空气中微妙的情感变化。你具备极高的 <b>社会化成熟度</b>，能完美平衡个人需求与集体目标。这种高质量的人际支持网，将成为你未来做任何事时最坚实的后盾。大家都很喜欢和你相处！", guides: ["• 提升 <b>深度倾听</b> 技巧：对话中不急于给建议，而是复述对方感受。👂", "• 发挥 <b>社会影响力</b>：带头组织一次有意义的集体活动展现你的天赋。🌟"] }
+                }
+            };
+
+            const dimConfigs = {
+                cognitive: [getMetricsData("专注力", userScores.d5), getMetricsData("冲动抑制", userScores.d6), getMetricsData("韧性", userScores.d7)],
+                behavioral: [getMetricsData("睡眠", userScores.d4), getMetricsData("兴趣", userScores.d1), getMetricsData("自伤", userScores.d10)],
+                emotional: [getMetricsData("抑郁", userScores.d2), getMetricsData("压力", userScores.d3)],
+                social: [getMetricsData("人际", userScores.d8), getMetricsData("学习", userScores.d9)]
+            };
+
+            const items = dimConfigs[dimKey];
+            const status = items[0].type; 
+
+            // 赋值维度解析和成长指南 (使用 innerHTML 解析 <b>)
+            document.getElementById('res-analysis').innerHTML = contentMap[dimKey][status].desc;
+            document.getElementById('res-guide').innerHTML = contentMap[dimKey][status].guides.map(g => 
+                `<div style="font-size:13px; color:#666; margin-bottom:5px;">${g}</div>`
+            ).join('');
+
+            const radarView = document.getElementById('radar-view'); const progressView = document.getElementById('progress-view');
+            if (items.length === 3) { radarView.style.display = "block"; progressView.style.display = "none"; renderRadar(items); }
+            else { radarView.style.display = "none"; progressView.style.display = "flex"; renderProgress(items); }
+        }
+
+        function renderRadar(items) {
+            const getCoord = (i, s) => ({ x: 50 + s * 12.5 * Math.cos((i * 120 - 90) * Math.PI / 180), y: 50 + s * 12.5 * Math.sin((i * 120 - 90) * Math.PI / 180) });
+            let pts = [], dots = "", axes = "";
+            items.forEach((it, i) => {
+                const el = document.getElementById(`dim-${i}`); el.querySelector('span').innerText = it.name; 
+                el.querySelector('.level-tag').innerText = it.text; el.querySelector('.level-tag').className = `level-tag tag-${it.type}`;
+                const c = getCoord(i, it.radar); pts.push(`${c.x},${c.y}`); dots += `<circle cx="${c.x}" cy="${c.y}" r="3.5" class="data-point" />`;
+                axes += `<line x1="50" y1="50" x2="${getCoord(i,4).x}" y2="${getCoord(i,4).y}" />`;
+            });
+            document.getElementById('data-poly').setAttribute('points', pts.join(' ')); document.getElementById('data-dots').innerHTML = dots; document.getElementById('axes').innerHTML = axes;
+        }
+
+        function renderProgress(items) {
+            const colors = { excellent: "#52c41a", good: "#1890ff", concern: "#ff4d4f" };
+            items.forEach((it, i) => {
+                const percent = (it.radar / 4) * 100; const offset = 251.2 - (251.2 * (percent / 100));
+                const circ = document.getElementById(`circ-${i}`); circ.style.strokeDashoffset = offset; circ.style.stroke = colors[it.type];
+                document.getElementById(`prog-val-${i}`).innerText = Math.round(percent) + "%";
+                document.getElementById(`prog-name-${i}`).innerText = it.name;
+                const tag = document.getElementById(`prog-tag-${i}`); tag.innerText = it.text; tag.className = `level-tag tag-${it.type}`;
+            });
+        }
+
+        // --- 通讯逻辑 ---
+        async function handleUserInput() {
+            const inputEl = document.getElementById('user-input'); const text = inputEl.value.trim(); if (!text) return;
+            appendMessage('user', text); inputEl.value = ""; changeShibaState('thinking'); await sendMessageToDify(text);
+        }
+
+        async function sendMessageToDify(query, isHidden = false) {
+            if(!isHidden) document.getElementById('typing-indicator').style.display = 'block';
+            try {
+                const response = await fetch(`${BASE_URL}/chat-messages`, {
+                    method: 'POST', headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ inputs: {}, query: query, response_mode: "blocking", user: "student_001", conversation_id: conversationId })
+                });
+                const data = await response.json(); conversationId = data.conversation_id; document.getElementById('typing-indicator').style.display = 'none';
+                const answer = data.answer; changeShibaState('happy');
+                if (answer.includes('[REPORT_DATA]')) { renderReport(answer.match(/\[REPORT_DATA\]\s*(.*)/)[1]); return; }
+                appendMessage('bot', answer.replace(/\[EID:\s*(\w+)\]/g, "").trim());
+                if (answer.includes('[EID:')) { const match = answer.match(/\[EID:\s*(\w+)\]/); if (match) appendChoiceButtons(match[1]); }
+                setTimeout(() => changeShibaState('idle'), 3000);
+            } catch (e) { document.getElementById('typing-indicator').style.display = 'none'; changeShibaState('idle'); }
+        }
+
+        function appendMessage(role, text) {
+            const chat = document.getElementById('chat-window'); const div = document.createElement('div');
+            div.className = `msg ${role}`; div.innerText = text; chat.appendChild(div);
+            setTimeout(() => chat.scrollTop = chat.scrollHeight, 50);
+        }
+
+        function appendChoiceButtons(eid) {
+            const chat = document.getElementById('chat-window'); const container = document.createElement('div');
+            container.className = 'choice-container';
+            container.innerHTML = `<button class="chat-choice-btn" onclick="openExp('${eid}', this)">挑战赢金币！</button><button class="chat-choice-btn" style="border-color:#CCC; color:#999;" onclick="this.parentElement.remove(); sendMessageToDify('暂时跳过', true)">暂不需要</button>`;
+            chat.appendChild(container); setTimeout(() => chat.scrollTop = chat.scrollHeight, 50);
+        }
+
+        function openExp(eid, btn) { btn.parentElement.remove(); document.getElementById('modal-overlay').style.display='flex'; document.getElementById('exp-iframe').src=`experiments/${eid}.html`; }
+
+        // --- 核心更新：金币获取逻辑 ---
+        window.addEventListener('message', (e) => {
+            if(e.data && e.data.type === 'experiment_result') {
+                document.getElementById('modal-overlay').style.display = 'none';
+                
+                let earned = 0;
+                // 1. 如果是 fish/attention/inhibition，直接提取回传的 coins
+                if(['fish', 'inhibition'].includes(e.data.eid)) {
+                    earned = parseInt(e.data.coins) || 0;
+                } else if(e.data.eid === 'attention' || e.data.eid === 'visual_search_slope') {
+                    // 2. attention (visual_search_slope) 根据 score 进行阶梯换算
+                    const attentionMapping = { 0: 100, 1: 80, 2: 60, 3: 40 };
+                    earned = attentionMapping[e.data.score] || 40;
+                }
+                else {
+                    // 3. 否则一律固定提供 40 金币
+                    earned = 40;
+                }
+
+                updateCoins(earned);
+                
+                // 阿柴提示
+                document.getElementById('typing-indicator').style.display = 'block';
+                changeShibaState('thinking');
+                setTimeout(() => {
+                    appendMessage('bot', `阿柴收到了你的表现数据，这次为你赢得了 ${earned} 枚金币！🐾 让我缓缓...`);
+                    sendMessageToDify(`[EXP_DATA] score:${e.data.score}`, true);
+                }, 1000);
+            }
+        });
+
+        updateCoins(0);
+    </script>
+</body>
+</html>
